@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+
+{% block content %}
+{% if not user.is_authenticated %}
+    <section class="py-5" style="max-width: 600px">
+        <h1 class="display-6">Corte e barba com hora marcada.</h1>
+        <p class="text-muted mb-4">Veja os serviços, escolha o barbeiro e agende online.</p>
+        <a href="{% url 'cadastro_usuario' %}" class="btn btn-dark">Criar conta</a>
+        <a href="{% url 'servicos' %}" class="btn btn-outline-dark ms-2">Ver serviços</a>
+    </section>
+
+{% elif not user.perfil %}
+    <div class="caixa caixa-estreita">
+        <h1>Olá, {{ user.username }}</h1>
+        <p>Seu cadastro ainda não está completo.</p>
+        <a href="{% url 'cadastrar_perfil' %}" class="btn btn-dark">Completar cadastro</a>
+    </div>
+
+{% else %}
+    <h1>Olá, {{ user.perfil.nome }}</h1>
+    <p class="text-muted">Perfil: {{ user.get_tipo_usuario_display }}</p>
+
+    <div class="d-flex flex-wrap gap-2 mb-4">
+        {% if user.is_cliente %}
+            <a href="{% url 'novo_agendamento' %}" class="btn btn-dark">Novo agendamento</a>
+            <a href="{% url 'meus_agendamentos' %}" class="btn btn-outline-dark">Meus agendamentos</a>
+        {% else %}
+            <a href="{% url 'meus_agendamentos' %}" class="btn btn-dark">Minha agenda</a>
+            <a href="{% url 'gerenciar_servicos' %}" class="btn btn-outline-dark">Gerenciar serviços</a>
+            <a href="{% url 'nova_foto' %}" class="btn btn-outline-dark">Publicar foto</a>
+        {% endif %}
+    </div>
+
+    <h2>Próximos atendimentos</h2>
+    {% if proximos %}
+        <ul class="list-group">
+            {% for ag in proximos %}
+                <a href="{% url 'meus_agendamentos' %}" class="list-group-item list-group-item-action">
+                    <strong>{{ ag.data_agendamento|date:"d/m/Y" }} {{ ag.horario|time:"H:i" }}</strong>
+                    · {{ ag.servico.get_tipo_display }}
+                    · {% if user.is_cliente %}com {{ ag.barbeiro.nome }}{% else %}{{ ag.cliente.nome }}{% endif %}
+                </a>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p class="text-muted">Nenhum atendimento agendado.</p>
+    {% endif %}
+{% endif %}
+{% endblock %}

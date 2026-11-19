@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% load bootstrap5 %}
+
+{% block title %}Entrar{% endblock %}
+
+{% block content %}
+<div class="caixa caixa-estreita">
+    <h1>Entrar</h1>
+
+    {% if form.errors %}
+        <div class="alert alert-danger">Usuário ou senha inválidos.</div>
+    {% endif %}
+
+    <form method="post" action="{% url 'login' %}">
+        {% csrf_token %}
+        {% bootstrap_field form.username %}
+        {% bootstrap_field form.password %}
+        <input type="hidden" name="next" value="{{ next }}">
+        <button type="submit" class="btn btn-dark">Entrar</button>
+        <a href="{% url 'cadastro_usuario' %}" class="btn btn-link text-muted">Criar conta</a>
+    </form>
+</div>
+{% endblock %}

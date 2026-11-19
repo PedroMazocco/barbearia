@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+
+{% block title %}Acesso negado{% endblock %}
+
+{% block content %}
+<div class="caixa caixa-estreita">
+    <h1>Acesso negado</h1>
+    <p>{{ exception|default:"Você não tem permissão para acessar esta página." }}</p>
+    <a href="{% url 'inicio' %}" class="btn btn-dark">Ir para o início</a>
+</div>
+{% endblock %}

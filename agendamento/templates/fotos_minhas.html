@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+
+{% block title %}Minhas fotos{% endblock %}
+
+{% block content %}
+<div class="d-flex align-items-center mb-3">
+    <h1 class="mb-0 me-auto">Minhas fotos</h1>
+    <a href="{% url 'nova_foto' %}" class="btn btn-dark">Nova fotografia</a>
+</div>
+
+<div class="row g-3">
+    {% for foto in fotos %}
+        <div class="col-6 col-md-4 col-lg-3">
+            <img src="{{ foto.foto.thumb.url }}" alt="{{ foto.descricao }}" class="miniatura" style="cursor: default">
+            <div class="legenda">{{ foto.descricao }} · {{ foto.data|date:"d/m/Y" }}</div>
+            <div class="small">
+                <a href="{% url 'editar_foto' foto.pk %}" class="me-2">Editar</a>
+                <a href="{% url 'excluir_foto' foto.pk %}" class="text-danger">Excluir</a>
+            </div>
+        </div>
+    {% empty %}
+        <p class="text-muted">Você ainda não publicou fotografias.</p>
+    {% endfor %}
+</div>
+{% endblock %}

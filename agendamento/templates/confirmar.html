@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+<div class="caixa caixa-estreita">
+    <h1>{{ titulo }}</h1>
+    <p>{{ mensagem }}</p>
+    <form method="post">
+        {% csrf_token %}
+        <button type="submit" class="btn {% if perigo %}btn-danger{% else %}btn-dark{% endif %}">{{ botao }}</button>
+        <a href="{% url voltar %}" class="btn btn-link text-muted">Não, voltar</a>
+    </form>
+</div>
+{% endblock %}

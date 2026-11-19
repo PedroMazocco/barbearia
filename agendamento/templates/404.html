@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+
+{% block title %}Não encontrado{% endblock %}
+
+{% block content %}
+<div class="caixa caixa-estreita">
+    <h1>Registro não encontrado</h1>
+    <p>A página ou o registro que você procura não existe.</p>
+    <a href="{% url 'inicio' %}" class="btn btn-dark">Ir para o início</a>
+</div>
+{% endblock %}

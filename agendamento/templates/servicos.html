@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block title %}Serviços{% endblock %}
+
+{% block content %}
+<h1>Serviços</h1>
+
+<div class="caixa p-0">
+    <table class="table align-middle">
+        <thead><tr><th class="ps-3">Serviço</th><th>Duração</th><th class="text-end pe-3">Preço</th></tr></thead>
+        <tbody>
+            {% for servico in servicos %}
+                <tr>
+                    <td class="ps-3">{{ servico.get_tipo_display }}</td>
+                    <td>{{ servico.duracao }} min</td>
+                    <td class="text-end pe-3">R$ {{ servico.preco }}</td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="3" class="ps-3 text-muted">Nenhum serviço disponível no momento.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% if not user.is_barbeiro %}
+    <a href="{% url 'novo_agendamento' %}" class="btn btn-dark mt-3">Agendar horário</a>
+{% endif %}
+{% endblock %}

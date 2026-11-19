@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+
+{% block title %}Agendamentos{% endblock %}
+
+{% block content %}
+<div class="d-flex align-items-center mb-3">
+    <h1 class="mb-0 me-auto">{% if user.is_barbeiro %}Minha agenda{% else %}Meus agendamentos{% endif %}</h1>
+    {% if user.is_cliente %}<a href="{% url 'novo_agendamento' %}" class="btn btn-dark">Novo agendamento</a>{% endif %}
+</div>
+
+<div class="caixa p-0 table-responsive">
+    <table class="table align-middle">
+        <thead>
+            <tr>
+                <th class="ps-3">Data</th>
+                <th>Horário</th>
+                <th>{% if user.is_barbeiro %}Cliente{% else %}Barbeiro{% endif %}</th>
+                <th>Serviço</th>
+                <th>Valor</th>
+                <th>Situação</th>
+                <th class="text-end pe-3">Ações</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for ag in agendamentos %}
+                <tr>
+                    <td class="ps-3">{{ ag.data_agendamento|date:"d/m/Y" }}</td>
+                    <td>{{ ag.horario|time:"H:i" }}</td>
+                    <td>{% if user.is_barbeiro %}{{ ag.cliente.nome }}{% else %}{{ ag.barbeiro.nome }}{% endif %}</td>
+                    <td>{{ ag.servico.get_tipo_display }}</td>
+                    <td>R$ {{ ag.valor_total }}</td>
+                    <td>{{ ag.get_status_display }}</td>
+                    <td class="text-end pe-3">
+                        <button type="button" class="btn btn-sm btn-outline-dark"
+                                data-bs-toggle="modal" data-bs-target="#agendamento-{{ ag.pk }}">Detalhes</button>
+                    </td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="7" class="ps-3 text-muted">Nenhum agendamento encontrado.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% for ag in agendamentos %}
+    {% include "_modal_agendamento.html" %}
+{% endfor %}
+{% endblock %}

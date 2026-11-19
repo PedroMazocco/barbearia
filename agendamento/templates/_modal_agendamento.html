@@ -1,0 +1,49 @@
+<div class="modal fade" id="agendamento-{{ ag.pk }}" tabindex="-1" aria-labelledby="agendamento-{{ ag.pk }}-titulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="agendamento-{{ ag.pk }}-titulo">
+                    Agendamento #{{ ag.pk }}
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body">
+                <dl class="row mb-0">
+                    <dt class="col-4">Data</dt><dd class="col-8">{{ ag.data_agendamento|date:"d/m/Y" }}</dd>
+                    <dt class="col-4">Situação</dt><dd class="col-8">{{ ag.get_status_display }}</dd>
+                    <dt class="col-4">Horário</dt><dd class="col-8">{{ ag.inicio|time:"H:i" }} às {{ ag.fim|time:"H:i" }}</dd>
+                    <dt class="col-4">Cliente</dt><dd class="col-8">{{ ag.cliente.nome }}</dd>
+                    <dt class="col-4">Barbeiro</dt><dd class="col-8">{{ ag.barbeiro.nome }}</dd>
+                    <dt class="col-4">Serviço</dt><dd class="col-8">{{ ag.servico.get_tipo_display }} ({{ ag.servico.duracao }} min)</dd>
+                    <dt class="col-4">Valor</dt><dd class="col-8">R$ {{ ag.valor_total }}</dd>
+                    <dt class="col-4">Observação</dt><dd class="col-8 mb-0">{{ ag.observacao|default:"—" }}</dd>
+                </dl>
+            </div>
+            <div class="modal-footer">
+                {% if ag.pode_cancelar %}
+                    <form method="post" action="{% url 'cancelar_agendamento' ag.pk %}"
+                          onsubmit="return confirm('Deseja realmente cancelar este agendamento?');">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-outline-danger">Cancelar agendamento</button>
+                    </form>
+                {% endif %}
+                {% if user.is_barbeiro %}
+                    {% if ag.status == 'AGENDADO' %}
+                        <form method="post" action="{% url 'concluir_agendamento' ag.pk %}"
+                              onsubmit="return confirm('Marcar este atendimento como concluído?');">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-outline-success">Concluir</button>
+                        </form>
+                    {% elif ag.status == 'CANCELADO' %}
+                        <form method="post" action="{% url 'excluir_agendamento' ag.pk %}"
+                              onsubmit="return confirm('O registro será removido definitivamente. Confirmar?');">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-outline-danger">Excluir registro</button>
+                        </form>
+                    {% endif %}
+                {% endif %}
+                <button type="button" class="btn btn-dark" data-bs-dismiss="modal">Fechar</button>
+            </div>
+        </div>
+    </div>
+</div>

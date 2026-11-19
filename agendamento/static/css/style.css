@@ -1,0 +1,105 @@
+/* Barbearia do Oeste — tema minimalista (sobre o Bootstrap 5) */
+
+:root {
+    --texto: #1a1a1a;
+    --suave: #6b6b6b;
+    --borda: #e6e6e6;
+    --fundo: #fafafa;
+}
+
+body {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    color: var(--texto);
+    background: var(--fundo);
+    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+main { flex: 1; }
+
+a { color: var(--texto); }
+
+.topo {
+    background: #fff;
+    border-bottom: 1px solid var(--borda);
+}
+
+.topo a {
+    text-decoration: none;
+    font-size: .95rem;
+}
+
+.topo a:not(.btn):hover { text-decoration: underline; }
+
+.marca {
+    font-weight: 700;
+    letter-spacing: .02em;
+    font-size: 1rem;
+}
+
+/* Menu: em linha no desktop */
+.menu-links {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+/* Menu: lista suspensa (drop-down) no mobile */
+@media (max-width: 991.98px) {
+    .menu-links {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0;
+        margin-top: .75rem;
+        border-top: 1px solid var(--borda);
+    }
+
+    .menu-links > a:not(.btn) {
+        padding: .65rem 0;
+        border-bottom: 1px solid var(--borda);
+    }
+
+    .menu-links .btn {
+        width: 100%;
+        margin-top: .75rem;
+    }
+}
+
+.navbar-toggler { border-color: var(--borda); }
+.navbar-toggler:focus { box-shadow: none; }
+
+h1 { font-size: 1.6rem; font-weight: 600; margin-bottom: 1.25rem; }
+h2 { font-size: 1.15rem; font-weight: 600; margin: 1.5rem 0 .75rem; }
+
+.caixa {
+    background: #fff;
+    border: 1px solid var(--borda);
+    border-radius: 8px;
+    padding: 1.5rem;
+}
+
+.caixa-estreita {
+    max-width: 520px;
+    margin-inline: auto; /* centraliza o bloco na horizontal */
+}
+
+.table { background: #fff; margin-bottom: 0; }
+.table th { font-weight: 600; font-size: .85rem; color: var(--suave); text-transform: uppercase; }
+
+/* Galeria */
+.miniatura {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+    border-radius: 6px;
+    cursor: zoom-in;
+    transition: opacity .15s;
+}
+
+.miniatura:hover { opacity: .85; }
+
+.legenda { font-size: .85rem; color: var(--suave); margin-top: .35rem; }
+
+#fotoModal img { max-height: 75vh; object-fit: contain; }
