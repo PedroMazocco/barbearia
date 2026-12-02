@@ -2,6 +2,7 @@ import re
 from datetime import datetime, timedelta
 
 from django import forms
+from django.contrib.auth import password_validation
 from django.contrib.auth.forms import UserCreationForm
 from django.utils import timezone
 
@@ -12,15 +13,42 @@ def _somente_digitos(valor):
     return re.sub(r'\D', '', valor or '')
 
 
+def _formatar_telefone(valor):
+    digitos = _somente_digitos(valor)[:11]
+    if not digitos:
+        return ''
+    if len(digitos) <= 2:
+        return f'({digitos}'
+    if len(digitos) <= 6:
+        return f'({digitos[:2]}) {digitos[2:]}'
+    if len(digitos) <= 10:
+        return f'({digitos[:2]}) {digitos[2:6]}-{digitos[6:]}'
+    return f'({digitos[:2]}) {digitos[2:7]}-{digitos[7:]}'
+
+
+def _campo_telefone():
+    return forms.CharField(
+        label='Telefone',
+        max_length=15,
+        widget=forms.TextInput(attrs={
+            'type': 'tel',
+            'placeholder': '(49) 99999-9999',
+            'inputmode': 'numeric',
+            'autocomplete': 'tel',
+            'data-mask': 'telefone',
+        }),
+    )
+
+
 def _validar_telefone(valor):
     telefone = _somente_digitos(valor)
     if not 10 <= len(telefone) <= 13:
-        raise forms.ValidationError('Informe um telefone válido com DDD (somente números).')
+        raise forms.ValidationError('Informe um telefone válido com DDD (ex.: (49) 99999-9999).')
     return telefone
 
 
 class CadastroUsuarioForm(UserCreationForm):
-    #username único, confirmacao de senha e senha com hash pelo UserCreationForm.
+    # username único, confirmação de senha e senha com hash pelo UserCreationForm.
     email = forms.EmailField(label='E-mail', required=True)
     tipo_usuario = forms.ChoiceField(label='Tipo de usuário', choices=Usuario.TIPO_USUARIO_CHOICES)
 
@@ -28,17 +56,40 @@ class CadastroUsuarioForm(UserCreationForm):
         model = Usuario
         fields = ['username', 'email', 'tipo_usuario']
 
+    def clean_email(self):
+        email = self.cleaned_data['email'].strip().lower()
+        if (Usuario.objects.filter(email__iexact=email).exists()
+                or Cliente.objects.filter(email__iexact=email).exists()):
+            raise forms.ValidationError('Já existe um usuário cadastrado com este e-mail.')
+        return email
+
+    def _post_clean(self):
+        # Associa erros de força da senha ao campo "Senha" (password1), em vez de apenas password2.
+        super(UserCreationForm, self)._post_clean()
+        password = self.cleaned_data.get('password1')
+        if password:
+            try:
+                password_validation.validate_password(password, self.instance)
+            except forms.ValidationError as error:
+                self.add_error('password1', error)
+
 
 class ClienteForm(forms.ModelForm):
+    cpf = forms.CharField(label='CPF', max_length=14)
+    telefone = _campo_telefone()
+
     class Meta:
         model = Cliente
         fields = ['cpf', 'nome', 'telefone', 'email', 'faixa_etaria', 'sexo']
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, usuario=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.usuario = usuario or (self.instance.usuario if self.instance.usuario_id else None)
         if self.instance.pk:
             # CPF é a chave primária: não pode ser alterado após o cadastro.
             self.fields['cpf'].disabled = True
+            if self.instance.telefone:
+                self.initial['telefone'] = _formatar_telefone(self.instance.telefone)
 
     def clean_cpf(self):
         if self.instance.pk:
@@ -51,16 +102,50 @@ class ClienteForm(forms.ModelForm):
         return cpf
 
     def clean_telefone(self):
-        return _validar_telefone(self.cleaned_data['telefone'])
+        telefone = _validar_telefone(self.cleaned_data['telefone'])
+        qs = Cliente.objects.filter(telefone=telefone)
+        if self.instance.pk:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise forms.ValidationError('Já existe um cliente cadastrado com este telefone.')
+        return telefone
+
+    def clean_email(self):
+        email = self.cleaned_data['email'].strip().lower()
+        qs_cliente = Cliente.objects.filter(email__iexact=email)
+        if self.instance.pk:
+            qs_cliente = qs_cliente.exclude(pk=self.instance.pk)
+        if qs_cliente.exists():
+            raise forms.ValidationError('Já existe um cliente cadastrado com este e-mail.')
+        qs_usuario = Usuario.objects.filter(email__iexact=email)
+        if self.usuario and self.usuario.pk:
+            qs_usuario = qs_usuario.exclude(pk=self.usuario.pk)
+        if qs_usuario.exists():
+            raise forms.ValidationError('Já existe um usuário cadastrado com este e-mail.')
+        return email
 
 
 class BarbeiroForm(forms.ModelForm):
+    telefone = _campo_telefone()
+
     class Meta:
         model = Barbeiro
         fields = ['nome', 'telefone', 'especialidade']
 
+    def __init__(self, *args, usuario=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.usuario = usuario or (self.instance.usuario if self.instance.usuario_id else None)
+        if self.instance.pk and self.instance.telefone:
+            self.initial['telefone'] = _formatar_telefone(self.instance.telefone)
+
     def clean_telefone(self):
-        return _validar_telefone(self.cleaned_data['telefone'])
+        telefone = _validar_telefone(self.cleaned_data['telefone'])
+        qs = Barbeiro.objects.filter(telefone=telefone)
+        if self.instance.pk:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise forms.ValidationError('Já existe um barbeiro cadastrado com este telefone.')
+        return telefone
 
 
 class ServicoForm(forms.ModelForm):
@@ -101,7 +186,12 @@ class AgendamentoForm(forms.ModelForm):
 
         inicio = datetime.combine(data, horario)
         if timezone.make_aware(inicio) <= timezone.now():
-            raise forms.ValidationError('Não é possível agendar para uma data ou horário anterior ao momento atual.')
+            campo = 'data_agendamento' if data < timezone.localdate() else 'horario'
+            self.add_error(
+                campo,
+                'Não é possível agendar para uma data ou horário anterior ao momento atual.',
+            )
+            return dados
         fim = inicio + timedelta(minutes=servico.duracao)
 
         # Somente agendamentos ativos (AGENDADO) do mesmo dia podem gerar conflito.
@@ -113,15 +203,21 @@ class AgendamentoForm(forms.ModelForm):
 
         for outro in mesmo_dia.filter(barbeiro=barbeiro):
             if outro.inicio < fim and inicio < outro.fim:
-                raise forms.ValidationError(
+                self.add_error(
+                    'horario',
                     f'O barbeiro {barbeiro.nome} já possui um atendimento das '
-                    f'{outro.inicio:%H:%M} às {outro.fim:%H:%M} nesta data. Escolha outro horário.')
+                    f'{outro.inicio:%H:%M} às {outro.fim:%H:%M} nesta data. Escolha outro horário.',
+                )
+                return dados
 
         for outro in mesmo_dia.filter(cliente=self.cliente):
             if outro.inicio < fim and inicio < outro.fim:
-                raise forms.ValidationError(
+                self.add_error(
+                    'horario',
                     f'Você já possui um agendamento das {outro.inicio:%H:%M} às '
-                    f'{outro.fim:%H:%M} nesta data (com {outro.barbeiro.nome}).')
+                    f'{outro.fim:%H:%M} nesta data (com {outro.barbeiro.nome}).',
+                )
+                return dados
         return dados
 
     def save(self, commit=True):

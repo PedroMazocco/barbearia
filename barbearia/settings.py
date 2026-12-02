@@ -162,3 +162,9 @@ LOGOUT_REDIRECT_URL = 'inicio'
 # Classes CSS das mensagens compatíveis com o Bootstrap
 from django.contrib.messages import constants as message_constants
 MESSAGE_TAGS = {message_constants.ERROR: 'danger'}
+
+# Destaca em vermelho apenas campos com erro, sem marcar campos neutros/vazios como válidos
+BOOTSTRAP5 = {
+    'error_css_class': 'is-invalid',
+    'success_css_class': '',
+}

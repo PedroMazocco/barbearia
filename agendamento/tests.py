@@ -81,12 +81,43 @@ class AutenticacaoTests(BaseTeste):
         self.assertEqual(resposta.status_code, 200)
         self.assertEqual(Usuario.objects.filter(username='joao').count(), 1)
         self.assertContains(resposta, 'já existe')
+        self.assertIn('username', resposta.context['form'].errors)
+        self.assertRegex(resposta.content.decode(), r'name="username"[^>]*class="[^"]*is-invalid')
+
+    def test_cadastro_email_existente_rejeitado(self):
+        resposta = self.client.post(reverse('cadastro_usuario'), {
+            'username': 'novo_usuario', 'email': 'JOAO@EX.COM', 'tipo_usuario': 'CLIENTE',
+            'password1': SENHA, 'password2': SENHA})
+        self.assertEqual(resposta.status_code, 200)
+        self.assertFalse(Usuario.objects.filter(username='novo_usuario').exists())
+        self.assertIn('email', resposta.context['form'].errors)
+        self.assertContains(resposta, 'Já existe um usuário cadastrado com este e-mail.')
+        self.assertRegex(resposta.content.decode(), r'name="email"[^>]*class="[^"]*is-invalid')
+
+    def test_cadastro_email_barbeiro_existente_rejeitado(self):
+        resposta = self.client.post(reverse('cadastro_usuario'), {
+            'username': 'outro_novo', 'email': 'carlos@ex.com', 'tipo_usuario': 'BARBEIRO',
+            'password1': SENHA, 'password2': SENHA})
+        self.assertEqual(resposta.status_code, 200)
+        self.assertFalse(Usuario.objects.filter(username='outro_novo').exists())
+        self.assertIn('email', resposta.context['form'].errors)
+        self.assertRegex(resposta.content.decode(), r'name="email"[^>]*class="[^"]*is-invalid')
+
+    def test_cadastro_senha_fraca_destaca_campo_senha(self):
+        resposta = self.client.post(reverse('cadastro_usuario'), {
+            'username': 'novo_fraco', 'email': 'fraco@ex.com', 'tipo_usuario': 'CLIENTE',
+            'password1': '123', 'password2': '123'})
+        self.assertEqual(resposta.status_code, 200)
+        self.assertIn('password1', resposta.context['form'].errors)
+        self.assertRegex(resposta.content.decode(), r'name="password1"[^>]*class="[^"]*is-invalid')
 
     def test_cadastro_senha_confirmacao_diferente(self):
-        self.client.post(reverse('cadastro_usuario'), {
+        resposta = self.client.post(reverse('cadastro_usuario'), {
             'username': 'novo', 'email': 'novo@ex.com', 'tipo_usuario': 'CLIENTE',
             'password1': SENHA, 'password2': 'outra'})
         self.assertFalse(Usuario.objects.filter(username='novo').exists())
+        self.assertIn('password2', resposta.context['form'].errors)
+        self.assertRegex(resposta.content.decode(), r'name="password2"[^>]*class="[^"]*is-invalid')
 
     def test_cadastro_valido_guarda_senha_com_hash_e_redireciona_para_perfil(self):
         resposta = self.client.post(reverse('cadastro_usuario'), {
@@ -101,6 +132,9 @@ class AutenticacaoTests(BaseTeste):
         resposta = self.client.post(reverse('login'), {'username': 'joao', 'password': 'errada'})
         self.assertContains(resposta, 'Usuário ou senha inválidos')
         self.assertNotIn('_auth_user_id', self.client.session)
+        html = resposta.content.decode()
+        self.assertRegex(html, r'name="username"[^>]*class="[^"]*is-invalid')
+        self.assertRegex(html, r'name="password"[^>]*class="[^"]*is-invalid')
 
     def test_logout_somente_post(self):
         self.entrar(self.cliente)
@@ -113,22 +147,58 @@ class PerfilTests(BaseTeste):
     def test_cpf_duplicado_rejeitado(self):
         usuario = Usuario.objects.create_user('novo', 'n@ex.com', SENHA, tipo_usuario='CLIENTE')
         self.client.force_login(usuario)
-        self.client.post(reverse('cadastrar_perfil'), {
-            'cpf': '111.111.111-11', 'nome': 'Novo', 'telefone': '49988887777', 'email': 'n@ex.com',
+        resposta = self.client.post(reverse('cadastrar_perfil'), {
+            'cpf': '111.111.111-11', 'nome': 'Novo', 'telefone': '(49) 98888-7777', 'email': 'n@ex.com',
             'faixa_etaria': 'ADULTO', 'sexo': 'MASCULINO'})
         self.assertFalse(Cliente.objects.filter(usuario=usuario).exists())
+        self.assertContains(resposta, 'Já existe um cliente cadastrado com este CPF.')
+        self.assertRegex(resposta.content.decode(), r'name="cpf"[^>]*class="[^"]*is-invalid')
+
+    def test_telefone_mascarado_cliente_valido_e_duplicado(self):
+        usuario = Usuario.objects.create_user('novo_tel', 'ntel@ex.com', SENHA, tipo_usuario='CLIENTE')
+        self.client.force_login(usuario)
+        get_resp = self.client.get(reverse('cadastrar_perfil'))
+        self.assertContains(get_resp, 'data-mask="telefone"')
+        self.assertContains(get_resp, 'placeholder="(49) 99999-9999"')
+        # Conflito com telefone já cadastrado destaca o campo em vermelho
+        dup_resp = self.client.post(reverse('cadastrar_perfil'), {
+            'cpf': '33333333333', 'nome': 'Novo', 'telefone': '(49) 99999-0001', 'email': 'ntel@ex.com',
+            'faixa_etaria': 'ADULTO', 'sexo': 'MASCULINO'})
+        self.assertFalse(Cliente.objects.filter(usuario=usuario).exists())
+        self.assertIn('telefone', dup_resp.context['form'].errors)
+        self.assertRegex(dup_resp.content.decode(), r'name="telefone"[^>]*class="[^"]*is-invalid')
+        # Telefone válido com máscara salva somente dígitos
+        ok_resp = self.client.post(reverse('cadastrar_perfil'), {
+            'cpf': '33333333333', 'nome': 'Novo', 'telefone': '(49) 98888-7777', 'email': 'ntel@ex.com',
+            'faixa_etaria': 'ADULTO', 'sexo': 'MASCULINO'})
+        self.assertRedirects(ok_resp, reverse('inicio'))
+        self.assertEqual(Cliente.objects.get(usuario=usuario).telefone, '49988887777')
 
     def test_telefone_duplicado_barbeiro_rejeitado(self):
         usuario = Usuario.objects.create_user('novo', 'n@ex.com', SENHA, tipo_usuario='BARBEIRO')
         self.client.force_login(usuario)
-        self.client.post(reverse('cadastrar_perfil'), {
-            'nome': 'Novo', 'telefone': '49999990003', 'especialidade': 'BARBA'})
+        resposta = self.client.post(reverse('cadastrar_perfil'), {
+            'nome': 'Novo', 'telefone': '(49) 99999-0003', 'especialidade': 'BARBA'})
         self.assertFalse(Barbeiro.objects.filter(usuario=usuario).exists())
+        self.assertIn('telefone', resposta.context['form'].errors)
+        self.assertRegex(resposta.content.decode(), r'name="telefone"[^>]*class="[^"]*is-invalid')
+
+    def test_email_duplicado_cliente_destaca_campo(self):
+        usuario = Usuario.objects.create_user('novo_mail', 'nmail@ex.com', SENHA, tipo_usuario='CLIENTE')
+        self.client.force_login(usuario)
+        resposta = self.client.post(reverse('cadastrar_perfil'), {
+            'cpf': '44444444444', 'nome': 'Novo', 'telefone': '(49) 98888-6666', 'email': 'carlos@ex.com',
+            'faixa_etaria': 'ADULTO', 'sexo': 'MASCULINO'})
+        self.assertFalse(Cliente.objects.filter(usuario=usuario).exists())
+        self.assertIn('email', resposta.context['form'].errors)
+        self.assertRegex(resposta.content.decode(), r'name="email"[^>]*class="[^"]*is-invalid')
 
     def test_cliente_edita_somente_os_proprios_dados(self):
         self.entrar(self.cliente)
+        get_resp = self.client.get(reverse('meu_perfil'))
+        self.assertContains(get_resp, 'value="(49) 99999-0001"')
         self.client.post(reverse('meu_perfil'), {
-            'cpf': '22222222222', 'nome': 'João Atualizado', 'telefone': '49999990001',
+            'cpf': '22222222222', 'nome': 'João Atualizado', 'telefone': '(49) 99999-0001',
             'email': 'joao@ex.com', 'faixa_etaria': 'ADULTO', 'sexo': 'MASCULINO'})
         self.cliente.refresh_from_db()
         self.outro_cliente.refresh_from_db()
@@ -179,8 +249,11 @@ class PermissaoTests(BaseTeste):
 class ServicoTests(BaseTeste):
     def test_preco_e_duracao_maiores_que_zero(self):
         self.entrar(self.barbeiro)
-        self.client.post(reverse('novo_servico'), {'tipo': 'BARBA', 'duracao': 0, 'preco': '0', 'ativo': 'on'})
+        resposta = self.client.post(reverse('novo_servico'), {'tipo': 'BARBA', 'duracao': 0, 'preco': '0', 'ativo': 'on'})
         self.assertEqual(Servico.objects.count(), 3)
+        html = resposta.content.decode()
+        self.assertRegex(html, r'name="duracao"[^>]*class="[^"]*is-invalid')
+        self.assertRegex(html, r'name="preco"[^>]*class="[^"]*is-invalid')
 
     def test_barbeiro_ativa_e_desativa(self):
         self.entrar(self.barbeiro)
@@ -204,6 +277,8 @@ class AgendamentoTests(BaseTeste):
         self.entrar(self.cliente)
         resposta = self.agendar(self.corte, self.barbeiro, '14:00')
         self.assertContains(resposta, 'já possui um atendimento')
+        self.assertIn('horario', resposta.context['form'].errors)
+        self.assertRegex(resposta.content.decode(), r'name="horario"[^>]*class="[^"]*is-invalid')
         self.assertEqual(Agendamento.objects.count(), 1)
 
     def test_sobreposicao_pela_duracao_rejeitada(self):
@@ -212,6 +287,8 @@ class AgendamentoTests(BaseTeste):
         self.entrar(self.cliente)
         resposta = self.agendar(self.barba, self.barbeiro, '14:30')
         self.assertContains(resposta, 'das 14:00 às 14:45')
+        self.assertIn('horario', resposta.context['form'].errors)
+        self.assertRegex(resposta.content.decode(), r'name="horario"[^>]*class="[^"]*is-invalid')
         self.assertEqual(Agendamento.objects.count(), 1)
 
     def test_horario_logo_apos_termino_aceito(self):
@@ -225,6 +302,8 @@ class AgendamentoTests(BaseTeste):
         self.entrar(self.cliente)
         resposta = self.agendar(self.corte, self.outro_barbeiro, '14:00')
         self.assertContains(resposta, 'Você já possui um agendamento')
+        self.assertIn('horario', resposta.context['form'].errors)
+        self.assertRegex(resposta.content.decode(), r'name="horario"[^>]*class="[^"]*is-invalid')
         self.assertEqual(Agendamento.objects.count(), 1)
 
     def test_agendamento_cancelado_libera_horario(self):
@@ -238,12 +317,16 @@ class AgendamentoTests(BaseTeste):
         ontem = timezone.localdate() - timedelta(days=1)
         resposta = self.agendar(self.corte, self.barbeiro, '10:00', data=ontem)
         self.assertContains(resposta, 'anterior ao momento atual')
+        self.assertIn('data_agendamento', resposta.context['form'].errors)
+        self.assertRegex(resposta.content.decode(), r'name="data_agendamento"[^>]*class="[^"]*is-invalid')
         self.assertFalse(Agendamento.objects.exists())
 
     def test_servico_inativo_indisponivel(self):
         self.entrar(self.cliente)
         resposta = self.agendar(self.inativo, self.barbeiro, '10:00')
         self.assertContains(resposta, 'Serviço indisponível para agendamento')
+        self.assertIn('servico', resposta.context['form'].errors)
+        self.assertRegex(resposta.content.decode(), r'name="servico"[^>]*class="[^"]*is-invalid')
         self.assertFalse(Agendamento.objects.exists())
 
 

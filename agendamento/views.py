@@ -82,12 +82,15 @@ def cadastrar_perfil(request):
         messages.info(request, 'Seu cadastro já foi realizado.')
         return redirect('meu_perfil')
     FormPerfil = _form_perfil(usuario)
-    form = FormPerfil(request.POST or None, initial={'email': usuario.email})
+    form = FormPerfil(request.POST or None, initial={'email': usuario.email}, usuario=usuario)
     if request.method == 'POST':
         if form.is_valid():
             perfil = form.save(commit=False)
             perfil.usuario = usuario
             perfil.save()
+            if usuario.is_cliente and perfil.email != usuario.email:
+                usuario.email = perfil.email
+                usuario.save(update_fields=['email'])
             messages.success(request, 'Cadastro concluído com sucesso.')
             return redirect('inicio')
         messages.error(request, 'Não foi possível salvar. Corrija os campos indicados.')
@@ -102,10 +105,13 @@ def meu_perfil(request):
     if perfil is None:
         return redirect('cadastrar_perfil')
     # O perfil é sempre obtido a partir do usuário autenticado: não há como editar o de outra pessoa.
-    form = _form_perfil(usuario)(request.POST or None, instance=perfil)
+    form = _form_perfil(usuario)(request.POST or None, instance=perfil, usuario=usuario)
     if request.method == 'POST':
         if form.is_valid():
-            form.save()
+            perfil = form.save()
+            if usuario.is_cliente and perfil.email != usuario.email:
+                usuario.email = perfil.email
+                usuario.save(update_fields=['email'])
             messages.success(request, 'Dados atualizados com sucesso.')
             return redirect('meu_perfil')
         messages.error(request, 'Não foi possível salvar. Corrija os campos indicados.')

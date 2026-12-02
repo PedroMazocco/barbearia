@@ -103,3 +103,7 @@ h2 { font-size: 1.15rem; font-weight: 600; margin: 1.5rem 0 .75rem; }
 .legenda { font-size: .85rem; color: var(--suave); margin-top: .35rem; }
 
 #fotoModal img { max-height: 75vh; object-fit: contain; }
+
+/* Destaque visual consistente para campos com erro */
+.is-invalid > .form-label { color: #dc3545; }
+.is-invalid > .invalid-feedback { display: block; }
