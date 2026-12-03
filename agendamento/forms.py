@@ -13,6 +13,29 @@ def _somente_digitos(valor):
     return re.sub(r'\D', '', valor or '')
 
 
+def _formatar_cpf(valor):
+    digitos = _somente_digitos(valor)[:11]
+    if len(digitos) <= 3:
+        return digitos
+    if len(digitos) <= 6:
+        return f'{digitos[:3]}.{digitos[3:]}'
+    if len(digitos) <= 9:
+        return f'{digitos[:3]}.{digitos[3:6]}.{digitos[6:]}'
+    return f'{digitos[:3]}.{digitos[3:6]}.{digitos[6:9]}-{digitos[9:]}'
+
+
+def _campo_cpf():
+    return forms.CharField(
+        label='CPF',
+        max_length=14,
+        widget=forms.TextInput(attrs={
+            'placeholder': '000.000.000-00',
+            'inputmode': 'numeric',
+            'data-mask': 'cpf',
+        }),
+    )
+
+
 def _formatar_telefone(valor):
     digitos = _somente_digitos(valor)[:11]
     if not digitos:
@@ -75,7 +98,7 @@ class CadastroUsuarioForm(UserCreationForm):
 
 
 class ClienteForm(forms.ModelForm):
-    cpf = forms.CharField(label='CPF', max_length=14)
+    cpf = _campo_cpf()
     telefone = _campo_telefone()
 
     class Meta:
@@ -88,6 +111,8 @@ class ClienteForm(forms.ModelForm):
         if self.instance.pk:
             # CPF é a chave primária: não pode ser alterado após o cadastro.
             self.fields['cpf'].disabled = True
+            if self.instance.cpf:
+                self.initial['cpf'] = _formatar_cpf(self.instance.cpf)
             if self.instance.telefone:
                 self.initial['telefone'] = _formatar_telefone(self.instance.telefone)
 

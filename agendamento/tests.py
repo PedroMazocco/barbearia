@@ -158,21 +158,25 @@ class PerfilTests(BaseTeste):
         usuario = Usuario.objects.create_user('novo_tel', 'ntel@ex.com', SENHA, tipo_usuario='CLIENTE')
         self.client.force_login(usuario)
         get_resp = self.client.get(reverse('cadastrar_perfil'))
+        self.assertContains(get_resp, 'data-mask="cpf"')
+        self.assertContains(get_resp, 'placeholder="000.000.000-00"')
         self.assertContains(get_resp, 'data-mask="telefone"')
         self.assertContains(get_resp, 'placeholder="(49) 99999-9999"')
         # Conflito com telefone já cadastrado destaca o campo em vermelho
         dup_resp = self.client.post(reverse('cadastrar_perfil'), {
-            'cpf': '33333333333', 'nome': 'Novo', 'telefone': '(49) 99999-0001', 'email': 'ntel@ex.com',
+            'cpf': '333.333.333-33', 'nome': 'Novo', 'telefone': '(49) 99999-0001', 'email': 'ntel@ex.com',
             'faixa_etaria': 'ADULTO', 'sexo': 'MASCULINO'})
         self.assertFalse(Cliente.objects.filter(usuario=usuario).exists())
         self.assertIn('telefone', dup_resp.context['form'].errors)
         self.assertRegex(dup_resp.content.decode(), r'name="telefone"[^>]*class="[^"]*is-invalid')
-        # Telefone válido com máscara salva somente dígitos
+        # CPF e telefone válidos com máscara salvam somente dígitos
         ok_resp = self.client.post(reverse('cadastrar_perfil'), {
-            'cpf': '33333333333', 'nome': 'Novo', 'telefone': '(49) 98888-7777', 'email': 'ntel@ex.com',
+            'cpf': '333.333.333-33', 'nome': 'Novo', 'telefone': '(49) 98888-7777', 'email': 'ntel@ex.com',
             'faixa_etaria': 'ADULTO', 'sexo': 'MASCULINO'})
         self.assertRedirects(ok_resp, reverse('inicio'))
-        self.assertEqual(Cliente.objects.get(usuario=usuario).telefone, '49988887777')
+        cliente_salvo = Cliente.objects.get(usuario=usuario)
+        self.assertEqual(cliente_salvo.cpf, '33333333333')
+        self.assertEqual(cliente_salvo.telefone, '49988887777')
 
     def test_telefone_duplicado_barbeiro_rejeitado(self):
         usuario = Usuario.objects.create_user('novo', 'n@ex.com', SENHA, tipo_usuario='BARBEIRO')
@@ -196,6 +200,7 @@ class PerfilTests(BaseTeste):
     def test_cliente_edita_somente_os_proprios_dados(self):
         self.entrar(self.cliente)
         get_resp = self.client.get(reverse('meu_perfil'))
+        self.assertContains(get_resp, 'value="111.111.111-11"')
         self.assertContains(get_resp, 'value="(49) 99999-0001"')
         self.client.post(reverse('meu_perfil'), {
             'cpf': '22222222222', 'nome': 'João Atualizado', 'telefone': '(49) 99999-0001',

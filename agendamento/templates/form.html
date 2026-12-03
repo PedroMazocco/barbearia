@@ -36,12 +36,29 @@
             return '(' + digitos.slice(0, 2) + ') ' + digitos.slice(2, 7) + '-' + digitos.slice(7);
         }
 
-        document.querySelectorAll('input[data-mask="telefone"]').forEach(function (campo) {
+        function formatarCpf(valor) {
+            const digitos = valor.replace(/\D/g, '').slice(0, 11);
+            if (digitos.length <= 3) return digitos;
+            if (digitos.length <= 6) return digitos.slice(0, 3) + '.' + digitos.slice(3);
+            if (digitos.length <= 9) {
+                return digitos.slice(0, 3) + '.' + digitos.slice(3, 6) + '.' + digitos.slice(6);
+            }
+            return digitos.slice(0, 3) + '.' + digitos.slice(3, 6) + '.' + digitos.slice(6, 9) + '-' + digitos.slice(9);
+        }
+
+        const mascaras = {
+            telefone: formatarTelefone,
+            cpf: formatarCpf,
+        };
+
+        document.querySelectorAll('input[data-mask]').forEach(function (campo) {
+            const aplicar = mascaras[campo.dataset.mask];
+            if (!aplicar) return;
             if (campo.value) {
-                campo.value = formatarTelefone(campo.value);
+                campo.value = aplicar(campo.value);
             }
             campo.addEventListener('input', function () {
-                campo.value = formatarTelefone(campo.value);
+                campo.value = aplicar(campo.value);
             });
         });
     })();
