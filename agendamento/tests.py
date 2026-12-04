@@ -427,8 +427,17 @@ class GaleriaTests(BaseTeste):
         Galeria.objects.create(barbeiro=self.barbeiro, foto=imagem_teste(), descricao='Degradê')
         resposta = self.client.get(reverse('galeria'))
         self.assertContains(resposta, 'id="fotoModal"')
+        self.assertContains(resposta, 'modal-fullscreen')
         self.assertContains(resposta, 'data-bs-toggle="modal"')
         self.assertContains(resposta, 'data-barbeiro="Carlos"')
+
+    def test_minhas_fotos_tem_modal_tela_cheia(self):
+        Galeria.objects.create(barbeiro=self.barbeiro, foto=imagem_teste(), descricao='Degradê')
+        self.entrar(self.barbeiro)
+        resposta = self.client.get(reverse('minhas_fotos'))
+        self.assertContains(resposta, 'id="fotoModal"')
+        self.assertContains(resposta, 'modal-fullscreen')
+        self.assertContains(resposta, 'data-bs-toggle="modal"')
 
     def test_barbeiro_nao_gerencia_foto_de_outro(self):
         foto = Galeria.objects.create(barbeiro=self.outro_barbeiro, foto=imagem_teste(), descricao='X')

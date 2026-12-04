@@ -1,0 +1,33 @@
+<div class="modal fade" id="fotoModal" tabindex="-1" aria-labelledby="fotoModalTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-fullscreen">
+        <div class="modal-content bg-dark text-white border-0">
+            <div class="modal-header border-secondary">
+                <h5 class="modal-title" id="fotoModalTitulo"></h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body d-flex align-items-center justify-content-center p-3">
+                <img src="" alt="" class="rounded">
+            </div>
+            <div class="modal-footer border-secondary justify-content-start text-white-50 small">
+                Barbeiro responsável: <strong class="ms-1 text-white" data-campo="barbeiro"></strong>
+                <span class="ms-auto" data-campo="data"></span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function () {
+        const modalEl = document.getElementById('fotoModal');
+        if (!modalEl) return;
+        modalEl.addEventListener('show.bs.modal', function (evento) {
+            const origem = evento.relatedTarget.dataset;
+            const img = this.querySelector('.modal-body img');
+            img.src = origem.foto;
+            img.alt = origem.descricao;
+            this.querySelector('.modal-title').textContent = origem.descricao;
+            this.querySelector('[data-campo="barbeiro"]').textContent = origem.barbeiro;
+            this.querySelector('[data-campo="data"]').textContent = 'Publicada em ' + origem.data;
+        });
+    })();
+</script>

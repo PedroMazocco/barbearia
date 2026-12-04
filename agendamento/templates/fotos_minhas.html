@@ -11,7 +11,12 @@
 <div class="row g-3">
     {% for foto in fotos %}
         <div class="col-6 col-md-4 col-lg-3">
-            <img src="{{ foto.foto.thumb.url }}" alt="{{ foto.descricao }}" class="miniatura" style="cursor: default">
+            <img src="{{ foto.foto.thumb.url }}" alt="{{ foto.descricao }}" class="miniatura"
+                 data-bs-toggle="modal" data-bs-target="#fotoModal"
+                 data-foto="{{ foto.foto.url }}"
+                 data-descricao="{{ foto.descricao }}"
+                 data-barbeiro="{{ foto.barbeiro.nome }}"
+                 data-data="{{ foto.data|date:'d/m/Y' }}">
             <div class="legenda">{{ foto.descricao }} · {{ foto.data|date:"d/m/Y" }}</div>
             <div class="small">
                 <a href="{% url 'editar_foto' foto.pk %}" class="me-2">Editar</a>
@@ -22,4 +27,6 @@
         <p class="text-muted">Você ainda não publicou fotografias.</p>
     {% endfor %}
 </div>
+
+{% include "_modal_foto.html" %}
 {% endblock %}

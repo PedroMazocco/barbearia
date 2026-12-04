@@ -217,6 +217,7 @@ class AgendamentoForm(forms.ModelForm):
                 'Não é possível agendar para uma data ou horário anterior ao momento atual.',
             )
             return dados
+        
         fim = inicio + timedelta(minutes=servico.duracao)
 
         # Somente agendamentos ativos (AGENDADO) do mesmo dia podem gerar conflito.

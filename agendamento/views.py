@@ -152,7 +152,6 @@ def alternar_servico(request, pk):
 
 
 def _agendamentos_do_usuario(usuario):
-    """Nunca usa objects.all(): filtra sempre pelo dono do agendamento."""
     base = Agendamento.objects.select_related('cliente', 'barbeiro', 'servico')
     if usuario.is_cliente:
         return base.filter(cliente__usuario=usuario)
@@ -196,7 +195,6 @@ def novo_agendamento(request):
 def meus_agendamentos(request):
     agendamentos = _agendamentos_do_usuario(request.user).order_by('data_agendamento', 'horario')
     return render(request, 'agendamentos.html', {'agendamentos': agendamentos})
-
 
 
 @perfil_required(CLIENTE, BARBEIRO)
@@ -248,7 +246,7 @@ def _foto_do_barbeiro(request, pk):
 
 @perfil_required(BARBEIRO)
 def minhas_fotos(request):
-    fotos = Galeria.objects.filter(barbeiro=request.user.barbeiro)
+    fotos = Galeria.objects.filter(barbeiro=request.user.barbeiro).select_related('barbeiro')
     return render(request, 'fotos_minhas.html', {'fotos': fotos})
 
 
@@ -272,8 +270,8 @@ def foto_form(request, pk=None):
 def excluir_foto(request, pk):
     foto = _foto_do_barbeiro(request, pk)
     if request.method == 'POST':
-        foto.foto.delete(save=False)
-        foto.delete()
+        foto.foto.delete(save=False) #local
+        foto.delete() #banco de dados
         messages.success(request, 'Fotografia excluída.')
         return redirect('minhas_fotos')
     return _confirmar(request, 'Excluir fotografia',
